@@ -19,6 +19,7 @@ _STUB_INDEX="${PROGRAM}_STUB_INDEX"
 _STUB_RESULT="${PROGRAM}_STUB_RESULT"
 _STUB_END="${PROGRAM}_STUB_END"
 _STUB_DEBUG="${PROGRAM}_STUB_DEBUG"
+_STUB_ERRORS="${PROGRAM}_STUB_ERRORS"
 
 debug() {
   if [ -n "${!_STUB_DEBUG-}" ] ; then
@@ -32,11 +33,14 @@ debug() {
 # Initialize or load the stub run information.
 eval "${_STUB_INDEX}"=1
 eval "${_STUB_RESULT}"=0
+printf -v "${_STUB_ERRORS}" '%s' ''
 # shellcheck source=stub.bash
 [ ! -e "${!_STUB_RUN}" ] || source "${!_STUB_RUN}"
 
 if [ -z "${!_STUB_END}" ]; then
   debug "got $program $*"
+else
+  printf '%s' "${!_STUB_ERRORS}" >&2
 fi
 
 # Loop over each line in the plan.
@@ -46,6 +50,10 @@ while IFS= read -r line; do
   index=$((index + 1))
 
   # debug "bats-mock: [idx $index, want ${!_STUB_INDEX}] $line"
+
+  if [ -n "${!_STUB_END}" ] && [ $index -ge "${!_STUB_INDEX}" ]; then
+    printf 'Missing call %d for %s: %s\n' "$index" "$program" "$line" >&2
+  fi
 
   if [ -z "${!_STUB_END}" ] && [ $index -eq "${!_STUB_INDEX}" ]; then
     # We found the plan line we're interested in.
@@ -117,11 +125,6 @@ done < "${!_STUB_PLAN}"
 if [ -n "${!_STUB_END}" ]; then
   debug "unstubbing"
 
-  if [ ! -f "${!_STUB_RUN}" ] && [ -n "${!_STUB_DEBUG-}" ] ; then
-    echo "The stub for ${program} wasn't run"
-    exit 1
-  fi
-
   # Clean up the run file.
   "$BATS_MOCK_REAL_rm" -f "${!_STUB_RUN}"
 
@@ -146,11 +149,17 @@ else
   else
     debug "no plan row found"
     eval "${_STUB_RESULT}"=1
+    printf -v call '%q ' "$program" "$@"
+    printf -v "${_STUB_ERRORS}" '%sUnexpected call %d: %s\n' "${!_STUB_ERRORS}" "${!_STUB_INDEX}" "${call% }"
+    if [ $match_found -ne 0 ]; then
+      printf -v "${_STUB_ERRORS}" '%sExpected plan %d: %s\n' "${!_STUB_ERRORS}" "${!_STUB_INDEX}" "$line"
+    fi
   fi
 
   # Write out the run information.
   { echo "${_STUB_INDEX}=$((${!_STUB_INDEX} + 1))"
     echo "${_STUB_RESULT}=${!_STUB_RESULT}"
+    printf '%s=%q\n' "${_STUB_ERRORS}" "${!_STUB_ERRORS}"
   } > "${!_STUB_RUN}"
 
   debug "result ${!_STUB_RESULT}"

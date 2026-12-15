@@ -51,7 +51,7 @@ function teardown() {
   # and they also make unstubbing fail to fail the whole command
   run unstub mycommand
   [ "$status" -eq 1 ]
-  [[ "$output" == "" ]]
+  [ "$output" == 'Unexpected call 2: mycommand llamas' ]
 }
 
 @test "Stub a single command with quoted strings" {
@@ -96,7 +96,7 @@ function teardown() {
   mycommand --help || true # Don't fail here
   run unstub mycommand
   [ "$status" -eq 1 ]
-  [ "$output" == "" ]
+  [ "$output" == 'Unexpected call 1: mycommand --help' ]
 }
 
 @test "Fail if called out of sequence" {
@@ -109,7 +109,10 @@ function teardown() {
   [ "$output" == "OK" ]
   run unstub mycommand
   [ "$status" -eq 1 ]
-  [ "$output" == "" ]
+  [ "$output" == "Unexpected call 2: mycommand baz
+Expected plan 2: bar : echo '1K'
+Unexpected call 3: mycommand bar
+Expected plan 3: baz : echo '2K'" ]
 }
 
 @test "Check stdin" {
