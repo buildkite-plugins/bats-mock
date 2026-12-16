@@ -77,6 +77,11 @@ The plan is verified, one by one, as the calls come in, but the final check that
 
 Once the test case is done, you should call `unstub <program>` in order to clean up the temporary files, and make a final check that all the plans have been met for the stub.
 
+If verification fails, `unstub` returns status 1 and prints diagnostics to standard error.
+Unexpected calls include their call number and shell-quoted arguments, followed by the expected plan row when one exists.
+Planned calls that never happened are listed with their call number and original plan row, including the command to run.
+Successful verification produces no diagnostics.
+
 ### Verifying stub input
 
 If you want to verify that your stub was passed the correct data in STDIN, you can redirect its content to a temporary file and check it.
