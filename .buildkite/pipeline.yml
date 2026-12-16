@@ -5,7 +5,8 @@ steps:
           files:
             - binstub
             - stub.bash
-            - tests/*
+            - windows/*.bash
+            - tests/*.bats
   - label: ":hammer: Tests"
     command: tests
     plugins:
