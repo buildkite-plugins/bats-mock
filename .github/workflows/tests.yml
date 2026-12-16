@@ -1,0 +1,71 @@
+name: Windows tests
+
+on:
+  push:
+    paths-ignore: ['**/*.md']
+  pull_request:
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: bats-core/bats-core
+          ref: 5b61d8f22b46abf001e218cdd63f2938c356fa93 # Portable atomic slots for the parallel-execution test.
+          path: .bats-core
+      - uses: actions/checkout@v4
+        with:
+          repository: bats-core/bats-core
+          ref: v1.8.2 # The existing Buildkite baseline, also checked serially on Windows.
+          path: .bats-release
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          path-type: inherit
+          install: parallel unzip
+      - name: Configure Bats
+        run: |
+          mkdir -p "$RUNNER_TEMP/git-bash-test-tools"
+          cp /usr/bin/parallel "$RUNNER_TEMP/git-bash-test-tools/parallel"
+      - name: Install the pinned Scoop shim
+        run: |
+          curl --fail --location --silent --show-error https://github.com/kiennq/scoop-better-shimexe/releases/download/v3.2.2/shimexe-x86_64.zip --output "$RUNNER_TEMP/shim.zip"
+          echo '27ee2cffa9d6f5f72f39a4f60d23b6ac3390db843a3b2eefb52d64daa80a8440'"  $RUNNER_TEMP/shim.zip" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/bats-mock-shim"
+          unzip -o "$RUNNER_TEMP/shim.zip" -d "$RUNNER_TEMP/bats-mock-shim"
+          echo "BATS_MOCK_SHIM=$(cygpath -am "$RUNNER_TEMP/bats-mock-shim/shim.exe")" >> "$GITHUB_ENV"
+
+      - name: Released Bats serial suite in Git Bash
+        shell: bash
+        env:
+          MSYSTEM: '' # Git selects its native default instead of inheriting MSYS2's MSYS.
+        run: |
+          unset MSYS2_PATH_TYPE CHERE_INVOKING
+          [[ $(cygpath -am "$BASH") == 'C:/Program Files/Git/'* ]]
+          printf 'Bash: %s (%s)\n' "$BASH" "$MSYSTEM"
+          serial_tests=()
+          for file in tests/*.bats; do
+            [[ $file == tests/concurrent_jobs.bats ]] || serial_tests+=("$file")
+          done
+          .bats-release/bin/bats --print-output-on-failure "${serial_tests[@]}"
+      - name: Portable Bats parallel-execution test in Git Bash
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          MSYSTEM: ''
+        run: |
+          unset MSYS2_PATH_TYPE CHERE_INVOKING
+          [[ $(cygpath -am "$BASH") == 'C:/Program Files/Git/'* ]]
+          parallel_dir=$(cygpath -au "$RUNNER_TEMP/git-bash-test-tools")
+          PATH="$parallel_dir:$PWD/.bats-core/bin:$PATH" .bats-core/bin/bats --print-output-on-failure tests/concurrent_jobs.bats
