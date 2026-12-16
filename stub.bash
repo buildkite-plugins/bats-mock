@@ -69,3 +69,21 @@ unstub() {
   "$BATS_MOCK_REAL_rm" -f "${BATS_MOCK_TMPDIR}/${program}-stub-plan" "${BATS_MOCK_TMPDIR}/${program}-stub-run"
   return "$STATUS"
 }
+
+unstub_all() (
+  local program_name result=0
+  set +f
+  unset GLOBIGNORE
+  shopt -u failglob
+  shopt -s nullglob dotglob
+  for program_name in "${BATS_MOCK_TMPDIR}"/*-stub-plan; do
+    [ -f "$program_name" ] || continue
+    program_name="${program_name##*/}"
+    program_name="${program_name%-stub-plan}"
+    if ! unstub "$program_name"; then
+      printf '%s has failed expectations\n' "$program_name"
+      result=1
+    fi
+  done
+  return "$result"
+)

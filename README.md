@@ -24,10 +24,11 @@ load helpers/mocks/stub
 
 ## Usage
 
-After loading `bats-mock/stub` you have two new functions defined:
+After loading `bats-mock/stub` you have the following functions defined:
 
 - `stub`: for creating new stubs, along with a plan with expected args and the results to return when called.
 - `unstub`: for cleaning up, and also verifying that the plan was fullfilled.
+- `unstub_all`: for verifying and cleaning up all remaining stubs.
 
 ### Stubbing
 
@@ -76,6 +77,17 @@ The plan is verified, one by one, as the calls come in, but the final check that
 ### Unstubbing
 
 Once the test case is done, you should call `unstub <program>` in order to clean up the temporary files, and make a final check that all the plans have been met for the stub.
+
+Alternatively, call `unstub_all` without arguments to verify and remove all remaining stubs:
+
+```bash
+teardown() {
+  unstub_all
+}
+```
+
+It continues cleaning up even if a stub has unmet expectations, prints `<program> has failed expectations` for each failing stub, and returns 1 if any stub fails verification.
+It returns 0 when all expectations are met or there are no remaining stubs.
 
 ### Verifying stub input
 
